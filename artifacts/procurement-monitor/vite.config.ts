@@ -26,6 +26,15 @@ if (!basePath) {
   );
 }
 
+// Vite always accepts localhost and IP literals; any other Host must be the
+// Replit preview domain this workspace is served on.
+const allowedHosts = [
+  process.env.REPLIT_DEV_DOMAIN,
+  ...(process.env.REPLIT_DOMAINS ?? "").split(","),
+]
+  .map((host) => host?.trim())
+  .filter((host): host is string => Boolean(host));
+
 export default defineConfig({
   base: basePath,
   plugins: [
@@ -61,15 +70,18 @@ export default defineConfig({
   server: {
     port,
     host: "0.0.0.0",
-    allowedHosts: true,
+    allowedHosts,
     fs: {
       strict: true,
-      deny: ["**/.*"],
+      // Modules reached through imports (including @assets) stay loadable;
+      // arbitrary /@fs reads are limited to this package.
+      allow: [path.resolve(import.meta.dirname)],
+      deny: [".env", ".env.*", "*.{crt,pem}", "**/.git/**", "**/.*"],
     },
   },
   preview: {
     port,
     host: "0.0.0.0",
-    allowedHosts: true,
+    allowedHosts,
   },
 });
