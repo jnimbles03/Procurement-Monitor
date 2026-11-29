@@ -119,6 +119,11 @@ export default function RunScan() {
                     <><Play className="w-5 h-5 mr-2 fill-current" /> Initialize Scan</>
                   )}
                 </Button>
+                {triggerMutation.isError && (
+                  <p className="text-xs text-destructive mt-2">
+                    Could not start the scan. Another scan may already be running, or the scan window may be outside 1–90 days.
+                  </p>
+                )}
               </div>
             </CardContent>
           </Card>
