@@ -3,6 +3,7 @@ import multer from "multer";
 import * as XLSX from "xlsx";
 import { db } from "@workspace/db";
 import { watchlistEntriesTable } from "@workspace/db";
+import { prepareSpreadsheetForParsing, SpreadsheetRejectedError } from "../lib/spreadsheetUpload";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -84,7 +85,18 @@ router.post("/watchlist/import", upload.single("file"), async (req: Request, res
       return;
     }
 
-    const workbook = XLSX.read(req.file.buffer, { type: "buffer", cellDates: true });
+    let parseable: Buffer;
+    try {
+      parseable = await prepareSpreadsheetForParsing(req.file.buffer);
+    } catch (err) {
+      if (err instanceof SpreadsheetRejectedError) {
+        res.status(err.status).json({ error: err.message });
+        return;
+      }
+      throw err;
+    }
+
+    const workbook = XLSX.read(parseable, { type: "buffer", cellDates: true });
     const sheetName = workbook.SheetNames[0];
     if (!sheetName) {
       res.status(400).json({ error: "Excel file is empty or has no sheets" });
