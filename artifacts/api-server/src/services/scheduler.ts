@@ -1,8 +1,8 @@
 import * as cron from "node-cron";
 import type { ScheduledTask } from "node-cron";
 import { db } from "@workspace/db";
-import { configTable, scanLogsTable } from "@workspace/db";
-import { runScan } from "./samScanner";
+import { configTable } from "@workspace/db";
+import { clampScanWindowDays, startScan } from "./samScanner";
 import { logger } from "../lib/logger";
 
 let scheduledTask: ScheduledTask | null = null;
@@ -16,7 +16,7 @@ async function getScheduleConfig(): Promise<{ enabled: boolean; scheduleTime: st
   return {
     enabled: map["schedule_enabled"] === "true",
     scheduleTime: map["schedule_time"] ?? "07:00",
-    scanWindowDays: parseInt(map["scan_window_days"] ?? "30", 10),
+    scanWindowDays: clampScanWindowDays(map["scan_window_days"]),
   };
 }
 
@@ -30,19 +30,17 @@ function timeToCron(time: string): string {
 async function runScheduledScan(scanWindowDays: number): Promise<void> {
   logger.info("Running scheduled SAM.gov scan");
   try {
-    const [scanLog] = await db
-      .insert(scanLogsTable)
-      .values({
-        scanWindowDays,
-        status: "running",
-        progressLog: `[${new Date().toISOString().substring(11, 19)}] Scheduled scan started...`,
-        totalOpportunities: 0,
-        totalAlerts: 0,
-      })
-      .returning();
+    const result = await startScan(
+      { scanWindowDays, useKeywords: true, useNaics: true },
+      "Scheduled scan started..."
+    );
+    if (!result.started) {
+      logger.warn({ reason: result.reason }, "Skipped scheduled scan because another scan is running or just ran");
+      return;
+    }
 
-    await runScan(scanLog.id, scanWindowDays, true, true);
-    logger.info({ scanLogId: scanLog.id }, "Scheduled scan completed");
+    await result.completion;
+    logger.info({ scanLogId: result.scanLog.id }, "Scheduled scan completed");
   } catch (err) {
     logger.error({ err }, "Scheduled scan failed");
   }
