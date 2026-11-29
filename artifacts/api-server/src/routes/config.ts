@@ -3,6 +3,16 @@ import { db } from "@workspace/db";
 import { configTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { initScheduler } from "../services/scheduler";
+import {
+  DEFAULT_SCAN_WINDOW_DAYS,
+  MAX_NAICS_CODES,
+  MAX_SCAN_WINDOW_DAYS,
+  MAX_SEARCH_KEYWORDS,
+  isValidNaicsCode,
+  isValidScanWindowDays,
+  normalizeKeywords,
+  normalizeNaicsCodes,
+} from "../services/samScanner";
 
 const router = Router();
 
@@ -60,15 +70,47 @@ router.get("/config", async (req: Request, res: Response): Promise<void> => {
   }
 });
 
+function isStringArray(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
+}
+
 router.put("/config", async (req: Request, res: Response): Promise<void> => {
   try {
-    const body = req.body;
+    const body = req.body ?? {};
+
+    const scanWindowDays = body.scanWindowDays ?? DEFAULT_SCAN_WINDOW_DAYS;
+    if (!isValidScanWindowDays(scanWindowDays)) {
+      res.status(400).json({ error: `scanWindowDays must be an integer between 1 and ${MAX_SCAN_WINDOW_DAYS}` });
+      return;
+    }
+
+    const rawKeywords = body.searchKeywords ?? DEFAULT_KEYWORDS;
+    if (!isStringArray(rawKeywords)) {
+      res.status(400).json({ error: "searchKeywords must be a list of strings" });
+      return;
+    }
+    const searchKeywords = normalizeKeywords(rawKeywords);
+    if (searchKeywords.length > MAX_SEARCH_KEYWORDS) {
+      res.status(400).json({ error: `searchKeywords may contain at most ${MAX_SEARCH_KEYWORDS} keywords` });
+      return;
+    }
+
+    const rawNaics = body.naicsCodes ?? DEFAULT_NAICS;
+    if (!isStringArray(rawNaics) || !rawNaics.every(isValidNaicsCode)) {
+      res.status(400).json({ error: "naicsCodes must be a list of 2-6 digit NAICS codes" });
+      return;
+    }
+    const naicsCodes = normalizeNaicsCodes(rawNaics);
+    if (naicsCodes.length > MAX_NAICS_CODES) {
+      res.status(400).json({ error: `naicsCodes may contain at most ${MAX_NAICS_CODES} codes` });
+      return;
+    }
 
     await Promise.all([
-      setConfig("scan_window_days", String(body.scanWindowDays ?? 30)),
+      setConfig("scan_window_days", String(scanWindowDays)),
       setConfig("match_threshold", String(body.matchThreshold ?? 0.4)),
-      setConfig("search_keywords", JSON.stringify(body.searchKeywords ?? DEFAULT_KEYWORDS)),
-      setConfig("naics_codes", JSON.stringify(body.naicsCodes ?? DEFAULT_NAICS)),
+      setConfig("search_keywords", JSON.stringify(searchKeywords)),
+      setConfig("naics_codes", JSON.stringify(naicsCodes)),
       setConfig("schedule_enabled", String(body.scheduleEnabled ?? false)),
       setConfig("schedule_time", body.scheduleTime ?? "07:00"),
       setConfig("email_enabled", String(body.emailEnabled ?? false)),
