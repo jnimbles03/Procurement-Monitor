@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { configTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { initScheduler } from "../services/scheduler";
+import { isValidScanWindowDays, MAX_SCAN_WINDOW_DAYS, MAX_SEARCH_KEYWORDS } from "../services/samScanner";
 
 const router = Router();
 
@@ -60,9 +61,31 @@ router.get("/config", async (req: Request, res: Response): Promise<void> => {
   }
 });
 
+function validateScanLimits(body: Record<string, unknown>): string | null {
+  if (body.scanWindowDays !== undefined && !isValidScanWindowDays(body.scanWindowDays)) {
+    return `scanWindowDays must be a whole number from 1 to ${MAX_SCAN_WINDOW_DAYS}`;
+  }
+  if (body.searchKeywords !== undefined) {
+    const keywords = body.searchKeywords;
+    if (!Array.isArray(keywords) || !keywords.every((k) => typeof k === "string")) {
+      return "searchKeywords must be a list of strings";
+    }
+    if (keywords.length > MAX_SEARCH_KEYWORDS) {
+      return `searchKeywords may contain at most ${MAX_SEARCH_KEYWORDS} entries`;
+    }
+  }
+  return null;
+}
+
 router.put("/config", async (req: Request, res: Response): Promise<void> => {
   try {
-    const body = req.body;
+    const body = req.body ?? {};
+
+    const validationError = validateScanLimits(body);
+    if (validationError) {
+      res.status(400).json({ error: validationError });
+      return;
+    }
 
     await Promise.all([
       setConfig("scan_window_days", String(body.scanWindowDays ?? 30)),

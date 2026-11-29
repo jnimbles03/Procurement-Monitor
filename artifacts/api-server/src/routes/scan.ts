@@ -2,26 +2,36 @@ import { Router, Request, Response } from "express";
 import { db } from "@workspace/db";
 import { scanLogsTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
-import { runScan } from "../services/samScanner";
+import { startScan, isValidScanWindowDays, MAX_SCAN_WINDOW_DAYS } from "../services/samScanner";
 
 const router = Router();
 
 router.post("/scan", async (req: Request, res: Response): Promise<void> => {
   try {
-    const { scanWindowDays = 30, useKeywords = true, useNaics = true } = req.body;
+    const { scanWindowDays = 30, useKeywords = true, useNaics = true } = req.body ?? {};
 
-    const [scanLog] = await db
-      .insert(scanLogsTable)
-      .values({
-        scanWindowDays: Number(scanWindowDays),
-        status: "running",
-        progressLog: `[${new Date().toISOString().substring(11, 19)}] Scan initiated...`,
-        totalOpportunities: 0,
-        totalAlerts: 0,
-      })
-      .returning();
+    const windowDays = Number(scanWindowDays);
+    if (!isValidScanWindowDays(windowDays)) {
+      res.status(400).json({ error: `scanWindowDays must be a whole number from 1 to ${MAX_SCAN_WINDOW_DAYS}` });
+      return;
+    }
 
-    runScan(scanLog.id, Number(scanWindowDays), Boolean(useKeywords), Boolean(useNaics)).catch((err) => {
+    const started = await startScan({
+      scanWindowDays: windowDays,
+      useKeywords: Boolean(useKeywords),
+      useNaics: Boolean(useNaics),
+      initialMessage: "Scan initiated...",
+    });
+    if (!started.started) {
+      res.status(409).json({
+        error: "A scan is already running. Wait for it to finish before starting another.",
+        runningScanId: started.runningScanId,
+      });
+      return;
+    }
+
+    const { scanLog, done } = started;
+    done.catch((err) => {
       req.log.error({ err, scanLogId: scanLog.id }, "Background scan failed unexpectedly");
     });
 

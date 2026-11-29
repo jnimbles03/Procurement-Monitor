@@ -1,8 +1,8 @@
 import * as cron from "node-cron";
 import type { ScheduledTask } from "node-cron";
 import { db } from "@workspace/db";
-import { configTable, scanLogsTable } from "@workspace/db";
-import { runScan } from "./samScanner";
+import { configTable } from "@workspace/db";
+import { startScan } from "./samScanner";
 import { logger } from "../lib/logger";
 
 let scheduledTask: ScheduledTask | null = null;
@@ -30,19 +30,19 @@ function timeToCron(time: string): string {
 async function runScheduledScan(scanWindowDays: number): Promise<void> {
   logger.info("Running scheduled SAM.gov scan");
   try {
-    const [scanLog] = await db
-      .insert(scanLogsTable)
-      .values({
-        scanWindowDays,
-        status: "running",
-        progressLog: `[${new Date().toISOString().substring(11, 19)}] Scheduled scan started...`,
-        totalOpportunities: 0,
-        totalAlerts: 0,
-      })
-      .returning();
+    const started = await startScan({
+      scanWindowDays,
+      useKeywords: true,
+      useNaics: true,
+      initialMessage: "Scheduled scan started...",
+    });
+    if (!started.started) {
+      logger.warn({ runningScanId: started.runningScanId }, "Skipping scheduled scan because another scan is already running");
+      return;
+    }
 
-    await runScan(scanLog.id, scanWindowDays, true, true);
-    logger.info({ scanLogId: scanLog.id }, "Scheduled scan completed");
+    await started.done;
+    logger.info({ scanLogId: started.scanLog.id }, "Scheduled scan completed");
   } catch (err) {
     logger.error({ err }, "Scheduled scan failed");
   }
@@ -65,9 +65,7 @@ export async function initScheduler(): Promise<void> {
     const cronExpression = timeToCron(config.scheduleTime);
     logger.info({ cronExpression, scheduleTime: config.scheduleTime }, "Starting daily scan scheduler");
 
-    scheduledTask = cron.schedule(cronExpression, () => {
-      void runScheduledScan(config.scanWindowDays);
-    });
+    scheduledTask = cron.schedule(cronExpression, () => runScheduledScan(config.scanWindowDays));
   } catch (err) {
     logger.error({ err }, "Failed to initialize scheduler");
   }
