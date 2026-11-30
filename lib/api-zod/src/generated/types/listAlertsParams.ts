@@ -12,6 +12,13 @@ export type ListAlertsParams = {
   minMatchScore?: number;
   dateFrom?: string;
   dateTo?: string;
+  /**
+   * @minimum 1
+   * @maximum 500
+   */
   limit?: number;
+  /**
+   * @minimum 0
+   */
   offset?: number;
 };

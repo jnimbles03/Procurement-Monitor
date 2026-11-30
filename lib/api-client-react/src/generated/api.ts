@@ -976,7 +976,7 @@ export const useTriggerScan = <
 };
 
 /**
- * @summary List scan history
+ * @summary List scan history (progressLog and errorMessage are truncated; use getScanLog for full text)
  */
 export const getListScanLogsUrl = (params?: ListScanLogsParams) => {
   const normalizedParams = new URLSearchParams();
@@ -1043,7 +1043,7 @@ export type ListScanLogsQueryResult = NonNullable<
 export type ListScanLogsQueryError = ErrorType<unknown>;
 
 /**
- * @summary List scan history
+ * @summary List scan history (progressLog and errorMessage are truncated; use getScanLog for full text)
  */
 
 export function useListScanLogs<

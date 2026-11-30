@@ -2,6 +2,10 @@ import { Router, Request, Response } from "express";
 import { db } from "@workspace/db";
 import { alertsTable, watchlistEntriesTable, configTable } from "@workspace/db";
 import { eq, and, gte, lte, sql, count, desc } from "drizzle-orm";
+import { parsePageLimit, parsePageOffset } from "../lib/pagination";
+
+const ALERTS_DEFAULT_LIMIT = 200;
+const ALERTS_MAX_LIMIT = 500;
 
 function normalizeText(text: string): string[] {
   return text
@@ -48,7 +52,15 @@ router.get("/alerts/stats", async (req: Request, res: Response): Promise<void> =
 
 router.get("/alerts", async (req: Request, res: Response): Promise<void> => {
   try {
-    const { priority, agencyMatchId, minMatchScore, dateFrom, dateTo, limit = "200", offset = "0" } = req.query;
+    const { priority, agencyMatchId, minMatchScore, dateFrom, dateTo } = req.query;
+    const limit = parsePageLimit(req.query.limit, ALERTS_DEFAULT_LIMIT, ALERTS_MAX_LIMIT);
+    const offset = parsePageOffset(req.query.offset);
+    if (limit === null || offset === null) {
+      res.status(400).json({
+        error: `limit must be an integer between 1 and ${ALERTS_MAX_LIMIT} and offset a non-negative integer`,
+      });
+      return;
+    }
 
     const conditions = [];
     if (priority) conditions.push(eq(alertsTable.watchlistPriority, String(priority)));
@@ -69,8 +81,8 @@ router.get("/alerts", async (req: Request, res: Response): Promise<void> => {
       .from(alertsTable)
       .where(whereClause)
       .orderBy(desc(alertsTable.timestamp))
-      .limit(parseInt(String(limit), 10))
-      .offset(parseInt(String(offset), 10));
+      .limit(limit)
+      .offset(offset);
 
     res.json({ data, total });
   } catch (err) {
