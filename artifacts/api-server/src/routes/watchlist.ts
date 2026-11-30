@@ -2,6 +2,9 @@ import { Router, Request, Response } from "express";
 import { db } from "@workspace/db";
 import { watchlistEntriesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import { parseSearchTermsInput } from "../lib/searchTerms";
+
+const SEARCH_TERMS_ERROR = "searchTerms must be an array of strings or a comma-separated string";
 
 const router = Router();
 
@@ -18,11 +21,11 @@ router.get("/watchlist", async (req: Request, res: Response): Promise<void> => {
 router.post("/watchlist", async (req: Request, res: Response): Promise<void> => {
   try {
     const body = req.body;
-    const searchTerms = Array.isArray(body.searchTerms)
-      ? (body.searchTerms as string[])
-      : typeof body.searchTerms === "string"
-      ? (body.searchTerms as string).split(",").map((s) => s.trim()).filter(Boolean)
-      : [];
+    const searchTerms = parseSearchTermsInput(body.searchTerms);
+    if (searchTerms === null) {
+      res.status(400).json({ error: SEARCH_TERMS_ERROR });
+      return;
+    }
 
     const [entry] = await db
       .insert(watchlistEntriesTable)
@@ -66,11 +69,11 @@ router.put("/watchlist/:id", async (req: Request, res: Response): Promise<void> 
   try {
     const id = parseInt(String(req.params.id), 10);
     const body = req.body;
-    const searchTerms = Array.isArray(body.searchTerms)
-      ? (body.searchTerms as string[])
-      : typeof body.searchTerms === "string"
-      ? (body.searchTerms as string).split(",").map((s) => s.trim()).filter(Boolean)
-      : [];
+    const searchTerms = parseSearchTermsInput(body.searchTerms);
+    if (searchTerms === null) {
+      res.status(400).json({ error: SEARCH_TERMS_ERROR });
+      return;
+    }
 
     const [entry] = await db
       .update(watchlistEntriesTable)

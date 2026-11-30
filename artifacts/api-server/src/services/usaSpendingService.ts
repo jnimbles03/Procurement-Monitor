@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { watchlistEntriesTable, type WatchlistEntry } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { logger } from "../lib/logger";
+import { textTerms } from "../lib/searchTerms";
 
 const USA_SPENDING_BASE = "https://api.usaspending.gov/api/v2";
 
@@ -52,7 +53,7 @@ async function fetchAwardDetail(generatedId: string): Promise<AwardDetail | null
 }
 
 function buildKeywords(entry: WatchlistEntry): string[] {
-  const terms = (entry.searchTerms as string[]) ?? [];
+  const terms = textTerms(entry.searchTerms);
   const combined = [...terms, ...GLOBAL_KEYWORDS];
   return [...new Set(combined)].slice(0, 10);
 }

@@ -10,6 +10,7 @@ import {
 } from "@workspace/db";
 import { eq, and, inArray } from "drizzle-orm";
 import { logger } from "../lib/logger";
+import { parseStoredTerms, textTerms } from "../lib/searchTerms";
 
 const SAM_API_BASE = "https://api.sam.gov/opportunities/v2/search";
 
@@ -145,8 +146,8 @@ export async function runScan(
   const config = await getConfig();
   const apiKey = process.env["SAM_API_KEY"] ?? config["sam_api_key"] ?? "";
   const matchThreshold = parseFloat(config["match_threshold"] ?? "0.4");
-  const searchKeywords: string[] = JSON.parse(config["search_keywords"] ?? "[]");
-  const naicsCodes: string[] = JSON.parse(config["naics_codes"] ?? "[]");
+  const searchKeywords = parseStoredTerms(config["search_keywords"]);
+  const naicsCodes = parseStoredTerms(config["naics_codes"]);
 
   const now = new Date();
   const from = new Date(now.getTime() - scanWindowDays * 24 * 60 * 60 * 1000);
@@ -238,7 +239,7 @@ export async function runScan(
       ].join(" ");
 
       for (const entry of watchlistEntries) {
-        const searchTerms = (entry.searchTerms as string[]) ?? [];
+        const searchTerms = textTerms(entry.searchTerms);
         const score = scoreMatch(oppText, searchTerms, searchKeywords);
 
         if (score >= matchThreshold) {
