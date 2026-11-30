@@ -5,6 +5,13 @@ import { eq } from "drizzle-orm";
 
 const router = Router();
 
+function parseSearchTerms(value: unknown): string[] | null {
+  if (value === undefined || value === null) return [];
+  if (typeof value === "string") return value.split(",").map((s) => s.trim()).filter(Boolean);
+  if (Array.isArray(value) && value.every((item) => typeof item === "string")) return value;
+  return null;
+}
+
 router.get("/watchlist", async (req: Request, res: Response): Promise<void> => {
   try {
     const entries = await db.select().from(watchlistEntriesTable).orderBy(watchlistEntriesTable.id);
@@ -18,11 +25,11 @@ router.get("/watchlist", async (req: Request, res: Response): Promise<void> => {
 router.post("/watchlist", async (req: Request, res: Response): Promise<void> => {
   try {
     const body = req.body;
-    const searchTerms = Array.isArray(body.searchTerms)
-      ? (body.searchTerms as string[])
-      : typeof body.searchTerms === "string"
-      ? (body.searchTerms as string).split(",").map((s) => s.trim()).filter(Boolean)
-      : [];
+    const searchTerms = parseSearchTerms(body.searchTerms);
+    if (!searchTerms) {
+      res.status(400).json({ error: "searchTerms must be a list of text or a comma-separated string" });
+      return;
+    }
 
     const [entry] = await db
       .insert(watchlistEntriesTable)
@@ -66,11 +73,11 @@ router.put("/watchlist/:id", async (req: Request, res: Response): Promise<void> 
   try {
     const id = parseInt(String(req.params.id), 10);
     const body = req.body;
-    const searchTerms = Array.isArray(body.searchTerms)
-      ? (body.searchTerms as string[])
-      : typeof body.searchTerms === "string"
-      ? (body.searchTerms as string).split(",").map((s) => s.trim()).filter(Boolean)
-      : [];
+    const searchTerms = parseSearchTerms(body.searchTerms);
+    if (!searchTerms) {
+      res.status(400).json({ error: "searchTerms must be a list of text or a comma-separated string" });
+      return;
+    }
 
     const [entry] = await db
       .update(watchlistEntriesTable)
