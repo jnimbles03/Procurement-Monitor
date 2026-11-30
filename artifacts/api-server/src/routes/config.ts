@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { configTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { initScheduler } from "../services/scheduler";
+import { isStringArray } from "../lib/searchTerms";
 
 const router = Router();
 
@@ -63,6 +64,14 @@ router.get("/config", async (req: Request, res: Response): Promise<void> => {
 router.put("/config", async (req: Request, res: Response): Promise<void> => {
   try {
     const body = req.body;
+
+    for (const field of ["searchKeywords", "naicsCodes"] as const) {
+      const value: unknown = body[field];
+      if (value !== undefined && value !== null && !isStringArray(value)) {
+        res.status(400).json({ error: `${field} must be an array of strings` });
+        return;
+      }
+    }
 
     await Promise.all([
       setConfig("scan_window_days", String(body.scanWindowDays ?? 30)),

@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import { db } from "@workspace/db";
 import { alertsTable, watchlistEntriesTable, configTable } from "@workspace/db";
 import { eq, and, gte, lte, sql, count, desc } from "drizzle-orm";
+import { parseStoredTerms, textTerms } from "../lib/searchTerms";
 
 function normalizeText(text: string): string[] {
   return text
@@ -97,9 +98,9 @@ router.get("/alerts/:id/breakdown", async (req: Request, res: Response): Promise
     const configRows = await db.select().from(configTable);
     const config: Record<string, string> = {};
     for (const row of configRows) config[row.key] = row.value;
-    const globalKeywords: string[] = JSON.parse(config["search_keywords"] ?? "[]");
+    const globalKeywords = parseStoredTerms(config["search_keywords"]);
 
-    const searchTerms: string[] = (watchlistEntry?.searchTerms as string[]) ?? [];
+    const searchTerms = textTerms(watchlistEntry?.searchTerms);
 
     const oppText = alert.opportunityTitle ?? "";
     const oppWords = new Set(normalizeText(oppText));
