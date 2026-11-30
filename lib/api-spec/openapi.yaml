@@ -170,11 +170,14 @@ paths:
           in: query
           schema:
             type: integer
+            minimum: 0
+            maximum: 200
             default: 200
         - name: offset
           in: query
           schema:
             type: integer
+            minimum: 0
             default: 0
       responses:
         "200":
@@ -270,6 +273,8 @@ paths:
           in: query
           schema:
             type: integer
+            minimum: 0
+            maximum: 200
             default: 20
       responses:
         "200":
