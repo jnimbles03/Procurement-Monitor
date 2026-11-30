@@ -3,6 +3,7 @@ import { db } from "@workspace/db";
 import { scanLogsTable } from "@workspace/db";
 import { eq, desc } from "drizzle-orm";
 import { runScan } from "../services/samScanner";
+import { MAX_PAGE_SIZE, parseQueryInt } from "../lib/pagination";
 
 const router = Router();
 
@@ -34,12 +35,13 @@ router.post("/scan", async (req: Request, res: Response): Promise<void> => {
 
 router.get("/scan", async (req: Request, res: Response): Promise<void> => {
   try {
-    const limit = parseInt(String(req.query.limit ?? "20"), 10);
+    const limit = parseQueryInt(req.query.limit, "limit", { fallback: 20, max: MAX_PAGE_SIZE });
+    if (!limit.ok) { res.status(400).json({ error: limit.error }); return; }
     const logs = await db
       .select()
       .from(scanLogsTable)
       .orderBy(desc(scanLogsTable.startedAt))
-      .limit(limit);
+      .limit(limit.value);
     res.json(logs);
   } catch (err) {
     req.log.error({ err }, "Failed to list scan logs");
