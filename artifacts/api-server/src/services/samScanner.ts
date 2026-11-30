@@ -10,6 +10,7 @@ import {
 } from "@workspace/db";
 import { eq, and, inArray } from "drizzle-orm";
 import { logger } from "../lib/logger";
+import { parseStoredTextList, stringsOnly } from "../lib/textList";
 
 const SAM_API_BASE = "https://api.sam.gov/opportunities/v2/search";
 
@@ -145,8 +146,8 @@ export async function runScan(
   const config = await getConfig();
   const apiKey = process.env["SAM_API_KEY"] ?? config["sam_api_key"] ?? "";
   const matchThreshold = parseFloat(config["match_threshold"] ?? "0.4");
-  const searchKeywords: string[] = JSON.parse(config["search_keywords"] ?? "[]");
-  const naicsCodes: string[] = JSON.parse(config["naics_codes"] ?? "[]");
+  const searchKeywords = parseStoredTextList(config["search_keywords"], []);
+  const naicsCodes = useNaics ? parseStoredTextList(config["naics_codes"], []) : [];
 
   const now = new Date();
   const from = new Date(now.getTime() - scanWindowDays * 24 * 60 * 60 * 1000);
@@ -174,6 +175,18 @@ export async function runScan(
       await db
         .update(scanLogsTable)
         .set({ status: "failed", completedAt: new Date(), errorMessage: "SAM_API_KEY not configured" })
+        .where(eq(scanLogsTable.id, scanLogId));
+      return;
+    }
+
+    if (searchKeywords === null || naicsCodes === null) {
+      const configError = searchKeywords === null
+        ? "Invalid scan configuration: search keywords must be a list of non-empty text"
+        : "Invalid scan configuration: NAICS codes must be a list of non-empty text";
+      await appendLog(`ERROR: ${configError}. Aborting scan.`);
+      await db
+        .update(scanLogsTable)
+        .set({ status: "failed", completedAt: new Date(), errorMessage: configError })
         .where(eq(scanLogsTable.id, scanLogId));
       return;
     }
@@ -238,7 +251,7 @@ export async function runScan(
       ].join(" ");
 
       for (const entry of watchlistEntries) {
-        const searchTerms = (entry.searchTerms as string[]) ?? [];
+        const searchTerms = stringsOnly(entry.searchTerms);
         const score = scoreMatch(oppText, searchTerms, searchKeywords);
 
         if (score >= matchThreshold) {

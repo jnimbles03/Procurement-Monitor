@@ -7,6 +7,12 @@ import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { Save, Key, Mail, Search, Clock, ShieldCheck, AlertCircle, Target } from "lucide-react";
 
+function toTextList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+    : [];
+}
+
 export default function Settings() {
   const { data: config, isLoading } = useGetConfig();
   const updateMutation = useUpdateConfig();
@@ -15,7 +21,14 @@ export default function Settings() {
   const [formData, setFormData] = useState<AppConfig | null>(null);
 
   useEffect(() => {
-    if (config) setFormData(config);
+    if (config) {
+      setFormData({
+        ...config,
+        searchKeywords: toTextList(config.searchKeywords),
+        naicsCodes: toTextList(config.naicsCodes),
+        emailRecipients: toTextList(config.emailRecipients),
+      });
+    }
   }, [config]);
 
   if (isLoading || !formData) return <Layout><div className="p-8 text-center animate-pulse">Loading settings...</div></Layout>;
