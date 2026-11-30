@@ -144,7 +144,10 @@ export const DeleteWatchlistEntryParams = zod.object({
  * @summary List alerts with optional filters
  */
 export const listAlertsQueryLimitDefault = 200;
+export const listAlertsQueryLimitMax = 500;
+
 export const listAlertsQueryOffsetDefault = 0;
+export const listAlertsQueryOffsetMin = 0;
 
 export const ListAlertsQueryParams = zod.object({
   priority: zod.coerce.string().optional(),
@@ -152,8 +155,15 @@ export const ListAlertsQueryParams = zod.object({
   minMatchScore: zod.coerce.number().optional(),
   dateFrom: zod.coerce.string().optional(),
   dateTo: zod.coerce.string().optional(),
-  limit: zod.coerce.number().default(listAlertsQueryLimitDefault),
-  offset: zod.coerce.number().default(listAlertsQueryOffsetDefault),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listAlertsQueryLimitMax)
+    .default(listAlertsQueryLimitDefault),
+  offset: zod.coerce
+    .number()
+    .min(listAlertsQueryOffsetMin)
+    .default(listAlertsQueryOffsetDefault),
 });
 
 export const ListAlertsResponse = zod.object({
@@ -253,12 +263,17 @@ export const TriggerScanResponse = zod.object({
 });
 
 /**
- * @summary List scan history
+ * @summary List scan history (progressLog and errorMessage are truncated; use getScanLog for full text)
  */
 export const listScanLogsQueryLimitDefault = 20;
+export const listScanLogsQueryLimitMax = 100;
 
 export const ListScanLogsQueryParams = zod.object({
-  limit: zod.coerce.number().default(listScanLogsQueryLimitDefault),
+  limit: zod.coerce
+    .number()
+    .min(1)
+    .max(listScanLogsQueryLimitMax)
+    .default(listScanLogsQueryLimitDefault),
 });
 
 export const ListScanLogsResponseItem = zod.object({

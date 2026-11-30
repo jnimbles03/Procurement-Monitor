@@ -7,5 +7,9 @@
  */
 
 export type ListScanLogsParams = {
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
   limit?: number;
 };

@@ -1,10 +1,15 @@
 import { Router, Request, Response } from "express";
 import { db } from "@workspace/db";
 import { scanLogsTable } from "@workspace/db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, getTableColumns, sql } from "drizzle-orm";
 import { runScan } from "../services/samScanner";
+import { parsePageLimit } from "../lib/pagination";
 
 const router = Router();
+
+const SCAN_HISTORY_DEFAULT_LIMIT = 20;
+const SCAN_HISTORY_MAX_LIMIT = 100;
+const SCAN_HISTORY_TEXT_MAX_CHARS = 2048;
 
 router.post("/scan", async (req: Request, res: Response): Promise<void> => {
   try {
@@ -34,9 +39,19 @@ router.post("/scan", async (req: Request, res: Response): Promise<void> => {
 
 router.get("/scan", async (req: Request, res: Response): Promise<void> => {
   try {
-    const limit = parseInt(String(req.query.limit ?? "20"), 10);
+    const limit = parsePageLimit(req.query.limit, SCAN_HISTORY_DEFAULT_LIMIT, SCAN_HISTORY_MAX_LIMIT);
+    if (limit === null) {
+      res.status(400).json({ error: `limit must be an integer between 1 and ${SCAN_HISTORY_MAX_LIMIT}` });
+      return;
+    }
+    // Full progress text is only served by GET /scan/:id; truncate in SQL so
+    // large logs never reach this process when listing.
     const logs = await db
-      .select()
+      .select({
+        ...getTableColumns(scanLogsTable),
+        progressLog: sql<string>`right(${scanLogsTable.progressLog}, ${SCAN_HISTORY_TEXT_MAX_CHARS})`,
+        errorMessage: sql<string | null>`left(${scanLogsTable.errorMessage}, ${SCAN_HISTORY_TEXT_MAX_CHARS})`,
+      })
       .from(scanLogsTable)
       .orderBy(desc(scanLogsTable.startedAt))
       .limit(limit);
