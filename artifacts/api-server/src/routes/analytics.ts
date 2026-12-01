@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import { db } from "@workspace/db";
 import { alertsTable, watchlistEntriesTable } from "@workspace/db";
 import { sql } from "drizzle-orm";
+import { parsePage } from "../lib/watchlistLimits";
 
 const router = Router();
 
@@ -68,10 +69,20 @@ router.get("/analytics/top-agencies", async (req: Request, res: Response): Promi
 
 router.get("/analytics/rebid-timeline", async (req: Request, res: Response): Promise<void> => {
   try {
+    const { pageSize, offset } = parsePage(req.query);
     const entries = await db
-      .select()
+      .select({
+        id: watchlistEntriesTable.id,
+        agency: watchlistEntriesTable.agency,
+        priority: watchlistEntriesTable.priority,
+        tcv: watchlistEntriesTable.tcv,
+        rebidWindowStart: watchlistEntriesTable.rebidWindowStart,
+        rebidWindowEnd: watchlistEntriesTable.rebidWindowEnd,
+      })
       .from(watchlistEntriesTable)
-      .orderBy(watchlistEntriesTable.rebidWindowStart);
+      .orderBy(watchlistEntriesTable.rebidWindowStart, watchlistEntriesTable.id)
+      .limit(pageSize)
+      .offset(offset);
 
     const today = new Date();
     const data = entries.map((entry) => {
@@ -152,6 +163,7 @@ router.get("/analytics/pipeline-kpis", async (req: Request, res: Response): Prom
 
 router.get("/analytics/tcv-by-priority", async (req: Request, res: Response): Promise<void> => {
   try {
+    const { pageSize, offset } = parsePage(req.query);
     const result = await db.execute(sql`
       SELECT
         priority,
@@ -160,7 +172,9 @@ router.get("/analytics/tcv-by-priority", async (req: Request, res: Response): Pr
       FROM watchlist_entries
       GROUP BY priority
       ORDER BY
-        CASE priority WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 WHEN 'WATCH' THEN 3 ELSE 4 END
+        CASE priority WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 WHEN 'WATCH' THEN 3 ELSE 4 END,
+        priority
+      LIMIT ${pageSize} OFFSET ${offset}
     `);
     res.json(result.rows.map((r) => {
       const row = r as Record<string, unknown>;
@@ -174,6 +188,7 @@ router.get("/analytics/tcv-by-priority", async (req: Request, res: Response): Pr
 
 router.get("/analytics/competitor-breakdown", async (req: Request, res: Response): Promise<void> => {
   try {
+    const { pageSize, offset } = parsePage(req.query);
     const result = await db.execute(sql`
       SELECT
         COALESCE(NULLIF(TRIM(competitor), ''), 'Unknown') as competitor,
@@ -181,7 +196,8 @@ router.get("/analytics/competitor-breakdown", async (req: Request, res: Response
         COALESCE(SUM(tcv), 0)::float as total_tcv
       FROM watchlist_entries
       GROUP BY COALESCE(NULLIF(TRIM(competitor), ''), 'Unknown')
-      ORDER BY total_tcv DESC
+      ORDER BY total_tcv DESC, competitor
+      LIMIT ${pageSize} OFFSET ${offset}
     `);
     res.json(result.rows.map((r) => {
       const row = r as Record<string, unknown>;
@@ -233,6 +249,7 @@ router.get("/analytics/match-score-distribution", async (req: Request, res: Resp
 
 router.get("/analytics/federal-expiry", async (req: Request, res: Response): Promise<void> => {
   try {
+    const { pageSize, offset } = parsePage(req.query);
     const result = await db.execute(sql`
       SELECT
         id,
@@ -252,7 +269,8 @@ router.get("/analytics/federal-expiry", async (req: Request, res: Response): Pro
         END as days_to_expiry
       FROM watchlist_entries
       WHERE usa_spending_looked_up_at IS NOT NULL
-      ORDER BY days_to_expiry ASC NULLS LAST
+      ORDER BY days_to_expiry ASC NULLS LAST, id
+      LIMIT ${pageSize} OFFSET ${offset}
     `);
 
     res.json(result.rows.map((r) => {
@@ -277,26 +295,63 @@ router.get("/analytics/federal-expiry", async (req: Request, res: Response): Pro
 
 router.get("/analytics/win-back-readiness", async (req: Request, res: Response): Promise<void> => {
   try {
+    const { pageSize, offset } = parsePage(req.query);
+    // The score is computed in SQL so the database can rank and page the entries.
     const result = await db.execute(sql`
+      WITH readiness AS (
+        SELECT
+          w.id,
+          w.agency,
+          w.priority,
+          w.tcv::float as tcv,
+          w.competitor,
+          w.state,
+          w.rebid_window_start,
+          w.rebid_window_end,
+          w.usa_spending_contract_end,
+          w.usa_spending_potential_end,
+          w.usa_spending_looked_up_at,
+          COUNT(a.id)::int as alert_count,
+          ROUND(MAX(a.match_score)::numeric, 3) as best_match_score,
+          EXTRACT(DAY FROM (w.rebid_window_start - NOW()))::int as days_to_open,
+          EXTRACT(DAY FROM (w.rebid_window_end - NOW()))::int as days_to_close
+        FROM watchlist_entries w
+        LEFT JOIN alerts a ON a.watchlist_agency = w.agency
+        GROUP BY w.id
+      )
       SELECT
-        w.id,
-        w.agency,
-        w.priority,
-        w.tcv::float as tcv,
-        w.competitor,
-        w.state,
-        w.rebid_window_start,
-        w.rebid_window_end,
-        w.usa_spending_contract_end,
-        w.usa_spending_potential_end,
-        w.usa_spending_looked_up_at,
-        COUNT(a.id)::int as alert_count,
-        ROUND(MAX(a.match_score)::numeric, 3) as best_match_score,
-        EXTRACT(DAY FROM (w.rebid_window_start - NOW()))::int as days_to_open,
-        EXTRACT(DAY FROM (w.rebid_window_end - NOW()))::int as days_to_close
-      FROM watchlist_entries w
-      LEFT JOIN alerts a ON a.watchlist_agency = w.agency
-      GROUP BY w.id
+        *,
+        (
+          -- Urgency score (0-40)
+          CASE
+            WHEN days_to_close <= 0 THEN 0
+            WHEN days_to_open <= 0 THEN 40
+            WHEN days_to_open <= 90 THEN 35
+            WHEN days_to_open <= 180 THEN 25
+            WHEN days_to_open <= 365 THEN 15
+            ELSE 5
+          END
+          -- Signal score (0-30)
+          + CASE
+            WHEN alert_count > 0 AND best_match_score >= 0.8 THEN 30
+            WHEN alert_count > 0 AND best_match_score >= 0.5 THEN 20
+            WHEN alert_count > 0 AND best_match_score IS NOT NULL THEN 10
+            ELSE 0
+          END
+          -- Intel score (0-20)
+          + CASE WHEN usa_spending_looked_up_at IS NOT NULL THEN 20 ELSE 0 END
+          -- Value score (0-10)
+          + CASE
+            WHEN tcv >= 500000 THEN 10
+            WHEN tcv >= 200000 THEN 7
+            WHEN tcv >= 100000 THEN 5
+            WHEN tcv >= 50000 THEN 3
+            ELSE 1
+          END
+        )::int as win_back_score
+      FROM readiness
+      ORDER BY win_back_score DESC, id
+      LIMIT ${pageSize} OFFSET ${offset}
     `);
 
     const entries = (result.rows as Array<Record<string, unknown>>).map((row) => {
@@ -306,42 +361,7 @@ router.get("/analytics/win-back-readiness", async (req: Request, res: Response):
       const daysToOpen = row.days_to_open != null ? Number(row.days_to_open) : null;
       const daysToClose = row.days_to_close != null ? Number(row.days_to_close) : null;
       const hasUsaSpendingIntel = row.usa_spending_looked_up_at != null;
-
-      // Urgency score (0-40)
-      let urgencyScore = 0;
-      if (daysToClose != null && daysToClose <= 0) {
-        urgencyScore = 0; // expired
-      } else if (daysToOpen != null && daysToOpen <= 0) {
-        urgencyScore = 40; // window is currently open
-      } else if (daysToOpen != null && daysToOpen <= 90) {
-        urgencyScore = 35; // opens very soon
-      } else if (daysToOpen != null && daysToOpen <= 180) {
-        urgencyScore = 25;
-      } else if (daysToOpen != null && daysToOpen <= 365) {
-        urgencyScore = 15;
-      } else {
-        urgencyScore = 5;
-      }
-
-      // Signal score (0-30)
-      let signalScore = 0;
-      if (alertCount > 0 && bestMatchScore != null) {
-        if (bestMatchScore >= 0.8) signalScore = 30;
-        else if (bestMatchScore >= 0.5) signalScore = 20;
-        else signalScore = 10;
-      }
-
-      // Intel score (0-20)
-      const intelScore = hasUsaSpendingIntel ? 20 : 0;
-
-      // Value score (0-10)
-      let valueScore = 1;
-      if (tcv >= 500000) valueScore = 10;
-      else if (tcv >= 200000) valueScore = 7;
-      else if (tcv >= 100000) valueScore = 5;
-      else if (tcv >= 50000) valueScore = 3;
-
-      const winBackScore = urgencyScore + signalScore + intelScore + valueScore;
+      const winBackScore = Number(row.win_back_score);
 
       // Status
       let status: "ACT_NOW" | "IMMINENT" | "PREPARE" | "PLAN" | "EXPIRED";
@@ -406,9 +426,6 @@ router.get("/analytics/win-back-readiness", async (req: Request, res: Response):
         actionHint,
       };
     });
-
-    // Sort by win-back score descending
-    entries.sort((a, b) => b.winBackScore - a.winBackScore);
 
     res.json(entries);
   } catch (err) {

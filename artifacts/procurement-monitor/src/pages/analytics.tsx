@@ -1,10 +1,14 @@
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Layout } from "@/components/layout";
 import {
-  useGetWinBackReadiness,
-  useGetCompetitorBreakdown,
+  getWinBackReadiness,
+  getGetWinBackReadinessQueryKey,
+  getCompetitorBreakdown,
+  getGetCompetitorBreakdownQueryKey,
   useGetMatchScoreDistribution,
-  useGetTcvByPriority,
+  getTcvByPriority,
+  getGetTcvByPriorityQueryKey,
 } from "@workspace/api-client-react";
 import type { WinBackEntry, CompetitorBreakdownPoint } from "@workspace/api-client-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartTooltip, ResponsiveContainer, Cell } from "recharts";
@@ -337,13 +341,41 @@ function WinBackRow({ entry, rank }: { entry: WinBackEntry; rank: number }) {
   );
 }
 
+// ─── Paged data ───────────────────────────────────────────────────────────────
+
+const ANALYTICS_PAGE_SIZE = 25;
+// The API caps the watchlist at 100 entries, so a full read is at most four pages.
+const MAX_ANALYTICS_PAGES = 4;
+
+async function fetchAllPages<T>(
+  fetchPage: (params: { page: number; pageSize: number }, options: { signal?: AbortSignal }) => Promise<T[]>,
+  signal?: AbortSignal,
+): Promise<T[]> {
+  const all: T[] = [];
+  for (let page = 1; page <= MAX_ANALYTICS_PAGES; page += 1) {
+    const rows = await fetchPage({ page, pageSize: ANALYTICS_PAGE_SIZE }, { signal });
+    all.push(...rows);
+    if (rows.length < ANALYTICS_PAGE_SIZE) break;
+  }
+  return all;
+}
+
 // ─── Page ─────────────────────────────────────────────────────────────────────
 
 export default function Analytics() {
-  const { data: winBack = [], isLoading: wbLoading } = useGetWinBackReadiness();
-  const { data: competitors = [] } = useGetCompetitorBreakdown();
+  const { data: winBack = [], isLoading: wbLoading } = useQuery({
+    queryKey: getGetWinBackReadinessQueryKey(),
+    queryFn: ({ signal }) => fetchAllPages(getWinBackReadiness, signal),
+  });
+  const { data: competitors = [] } = useQuery({
+    queryKey: getGetCompetitorBreakdownQueryKey(),
+    queryFn: ({ signal }) => fetchAllPages(getCompetitorBreakdown, signal),
+  });
   const { data: scoreDistribution = [] } = useGetMatchScoreDistribution();
-  const { data: tcvByPriority = [] } = useGetTcvByPriority();
+  const { data: tcvByPriority = [] } = useQuery({
+    queryKey: getGetTcvByPriorityQueryKey(),
+    queryFn: ({ signal }) => fetchAllPages(getTcvByPriority, signal),
+  });
 
   const actNow = winBack.filter((e) => e.status === "ACT_NOW");
   const imminent = winBack.filter((e) => e.status === "IMMINENT");

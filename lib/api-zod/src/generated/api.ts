@@ -16,8 +16,31 @@ export const HealthCheckResponse = zod.object({
 });
 
 /**
- * @summary List all watchlist entries
+ * @summary List one page of watchlist entries
  */
+export const listWatchlistEntriesQueryPageDefault = 1;
+
+export const listWatchlistEntriesQueryPageSizeDefault = 25;
+export const listWatchlistEntriesQueryPageSizeMax = 25;
+
+export const ListWatchlistEntriesQueryParams = zod.object({
+  page: zod.coerce
+    .number()
+    .min(1)
+    .default(listWatchlistEntriesQueryPageDefault)
+    .describe("1-based page number"),
+  pageSize: zod.coerce
+    .number()
+    .min(1)
+    .max(listWatchlistEntriesQueryPageSizeMax)
+    .default(listWatchlistEntriesQueryPageSizeDefault)
+    .describe("Records per page. Values above 25 are reduced to 25."),
+  search: zod.coerce
+    .string()
+    .optional()
+    .describe("Case-insensitive match on agency or competitor"),
+});
+
 export const ListWatchlistEntriesResponseItem = zod.object({
   id: zod.number(),
   agency: zod.string(),
@@ -390,6 +413,25 @@ export const GetTopAgenciesResponse = zod.array(GetTopAgenciesResponseItem);
 /**
  * @summary Get watchlist rebid window timeline data
  */
+export const getRebidTimelineQueryPageDefault = 1;
+
+export const getRebidTimelineQueryPageSizeDefault = 25;
+export const getRebidTimelineQueryPageSizeMax = 25;
+
+export const GetRebidTimelineQueryParams = zod.object({
+  page: zod.coerce
+    .number()
+    .min(1)
+    .default(getRebidTimelineQueryPageDefault)
+    .describe("1-based page number"),
+  pageSize: zod.coerce
+    .number()
+    .min(1)
+    .max(getRebidTimelineQueryPageSizeMax)
+    .default(getRebidTimelineQueryPageSizeDefault)
+    .describe("Records per page. Values above 25 are reduced to 25."),
+});
+
 export const GetRebidTimelineResponseItem = zod.object({
   id: zod.number(),
   agency: zod.string(),
@@ -417,6 +459,25 @@ export const GetPipelineKpisResponse = zod.object({
 /**
  * @summary Get watchlist TCV broken down by priority
  */
+export const getTcvByPriorityQueryPageDefault = 1;
+
+export const getTcvByPriorityQueryPageSizeDefault = 25;
+export const getTcvByPriorityQueryPageSizeMax = 25;
+
+export const GetTcvByPriorityQueryParams = zod.object({
+  page: zod.coerce
+    .number()
+    .min(1)
+    .default(getTcvByPriorityQueryPageDefault)
+    .describe("1-based page number"),
+  pageSize: zod.coerce
+    .number()
+    .min(1)
+    .max(getTcvByPriorityQueryPageSizeMax)
+    .default(getTcvByPriorityQueryPageSizeDefault)
+    .describe("Records per page. Values above 25 are reduced to 25."),
+});
+
 export const GetTcvByPriorityResponseItem = zod.object({
   priority: zod.string(),
   tcv: zod.number(),
@@ -427,6 +488,25 @@ export const GetTcvByPriorityResponse = zod.array(GetTcvByPriorityResponseItem);
 /**
  * @summary Get competitor deal count and TCV
  */
+export const getCompetitorBreakdownQueryPageDefault = 1;
+
+export const getCompetitorBreakdownQueryPageSizeDefault = 25;
+export const getCompetitorBreakdownQueryPageSizeMax = 25;
+
+export const GetCompetitorBreakdownQueryParams = zod.object({
+  page: zod.coerce
+    .number()
+    .min(1)
+    .default(getCompetitorBreakdownQueryPageDefault)
+    .describe("1-based page number"),
+  pageSize: zod.coerce
+    .number()
+    .min(1)
+    .max(getCompetitorBreakdownQueryPageSizeMax)
+    .default(getCompetitorBreakdownQueryPageSizeDefault)
+    .describe("Records per page. Values above 25 are reduced to 25."),
+});
+
 export const GetCompetitorBreakdownResponseItem = zod.object({
   competitor: zod.string(),
   count: zod.number(),
@@ -452,6 +532,25 @@ export const GetMatchScoreDistributionResponse = zod.array(
 /**
  * @summary Get watchlist entries with USASpending federal contract expiry data
  */
+export const getFederalExpiryQueryPageDefault = 1;
+
+export const getFederalExpiryQueryPageSizeDefault = 25;
+export const getFederalExpiryQueryPageSizeMax = 25;
+
+export const GetFederalExpiryQueryParams = zod.object({
+  page: zod.coerce
+    .number()
+    .min(1)
+    .default(getFederalExpiryQueryPageDefault)
+    .describe("1-based page number"),
+  pageSize: zod.coerce
+    .number()
+    .min(1)
+    .max(getFederalExpiryQueryPageSizeMax)
+    .default(getFederalExpiryQueryPageSizeDefault)
+    .describe("Records per page. Values above 25 are reduced to 25."),
+});
+
 export const GetFederalExpiryResponseItem = zod.object({
   id: zod.number(),
   agency: zod.string(),
@@ -466,8 +565,27 @@ export const GetFederalExpiryResponseItem = zod.object({
 export const GetFederalExpiryResponse = zod.array(GetFederalExpiryResponseItem);
 
 /**
- * @summary Get all watchlist accounts ranked by win-back composite score
+ * @summary Get watchlist accounts ranked by win-back composite score
  */
+export const getWinBackReadinessQueryPageDefault = 1;
+
+export const getWinBackReadinessQueryPageSizeDefault = 25;
+export const getWinBackReadinessQueryPageSizeMax = 25;
+
+export const GetWinBackReadinessQueryParams = zod.object({
+  page: zod.coerce
+    .number()
+    .min(1)
+    .default(getWinBackReadinessQueryPageDefault)
+    .describe("1-based page number"),
+  pageSize: zod.coerce
+    .number()
+    .min(1)
+    .max(getWinBackReadinessQueryPageSizeMax)
+    .default(getWinBackReadinessQueryPageSizeDefault)
+    .describe("Records per page. Values above 25 are reduced to 25."),
+});
+
 export const GetWinBackReadinessResponseItem = zod.object({
   id: zod.number(),
   agency: zod.string(),

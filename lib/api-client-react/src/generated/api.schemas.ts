@@ -281,6 +281,34 @@ export interface WinBackEntry {
   actionHint: string;
 }
 
+/**
+ * 1-based page number
+ */
+export type PageParameter = number;
+
+/**
+ * Records per page. Values above 25 are reduced to 25.
+ */
+export type PageSizeParameter = number;
+
+export type ListWatchlistEntriesParams = {
+  /**
+   * 1-based page number
+   * @minimum 1
+   */
+  page?: PageParameter;
+  /**
+   * Records per page. Values above 25 are reduced to 25.
+   * @minimum 1
+   * @maximum 25
+   */
+  pageSize?: PageSizeParameter;
+  /**
+   * Case-insensitive match on agency or competitor
+   */
+  search?: string;
+};
+
 export type ListAlertsParams = {
   priority?: string;
   agencyMatchId?: number;
@@ -301,4 +329,74 @@ export type GetAlertsOverTimeParams = {
 
 export type GetTopAgenciesParams = {
   limit?: number;
+};
+
+export type GetRebidTimelineParams = {
+  /**
+   * 1-based page number
+   * @minimum 1
+   */
+  page?: PageParameter;
+  /**
+   * Records per page. Values above 25 are reduced to 25.
+   * @minimum 1
+   * @maximum 25
+   */
+  pageSize?: PageSizeParameter;
+};
+
+export type GetTcvByPriorityParams = {
+  /**
+   * 1-based page number
+   * @minimum 1
+   */
+  page?: PageParameter;
+  /**
+   * Records per page. Values above 25 are reduced to 25.
+   * @minimum 1
+   * @maximum 25
+   */
+  pageSize?: PageSizeParameter;
+};
+
+export type GetCompetitorBreakdownParams = {
+  /**
+   * 1-based page number
+   * @minimum 1
+   */
+  page?: PageParameter;
+  /**
+   * Records per page. Values above 25 are reduced to 25.
+   * @minimum 1
+   * @maximum 25
+   */
+  pageSize?: PageSizeParameter;
+};
+
+export type GetFederalExpiryParams = {
+  /**
+   * 1-based page number
+   * @minimum 1
+   */
+  page?: PageParameter;
+  /**
+   * Records per page. Values above 25 are reduced to 25.
+   * @minimum 1
+   * @maximum 25
+   */
+  pageSize?: PageSizeParameter;
+};
+
+export type GetWinBackReadinessParams = {
+  /**
+   * 1-based page number
+   * @minimum 1
+   */
+  page?: PageParameter;
+  /**
+   * Records per page. Values above 25 are reduced to 25.
+   * @minimum 1
+   * @maximum 25
+   */
+  pageSize?: PageSizeParameter;
 };
