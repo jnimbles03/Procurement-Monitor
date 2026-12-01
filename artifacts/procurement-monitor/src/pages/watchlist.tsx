@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Layout } from "@/components/layout";
 import {
   useListWatchlistEntries,
@@ -8,7 +8,7 @@ import {
   type WatchlistEntry,
 } from "@workspace/api-client-react";
 import { format, parseISO, isValid } from "date-fns";
-import { Plus, Upload, Trash2, Pencil, Search, Building, Loader2, Database, ShieldCheck, ExternalLink } from "lucide-react";
+import { Plus, Upload, Trash2, Pencil, Search, Building, Loader2, Database, ShieldCheck, ExternalLink, ChevronLeft, ChevronRight } from "lucide-react";
 import { formatCurrency, calculateRebidStatus } from "@/lib/utils";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -18,6 +18,8 @@ import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 
 type Priority = "HIGH" | "MEDIUM" | "WATCH" | "LOW";
+
+const WATCHLIST_PAGE_SIZE = 25;
 
 interface EntryFormData {
   agency: string;
@@ -155,8 +157,28 @@ function EntryForm({ form, onChange, onSubmit, isPending, submitLabel }: EntryFo
 }
 
 export default function Watchlist() {
-  const { data: entries, isLoading } = useListWatchlistEntries();
   const [searchTerm, setSearchTerm] = useState("");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(searchTerm.trim());
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
+
+  const { data: entries, isLoading } = useListWatchlistEntries({
+    page,
+    pageSize: WATCHLIST_PAGE_SIZE,
+    ...(search ? { search } : {}),
+  });
+
+  useEffect(() => {
+    if (!isLoading && page > 1 && entries?.length === 0) setPage(page - 1);
+  }, [entries, isLoading, page]);
+
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -179,7 +201,8 @@ export default function Watchlist() {
         setAddForm(defaultForm());
         toast({ title: "Entry added", description: "Watchlist updated successfully." });
       },
-      onError: () => toast({ title: "Error", description: "Failed to add entry.", variant: "destructive" }),
+      onError: (err) =>
+        toast({ title: "Error", description: err.data?.error ?? "Failed to add entry.", variant: "destructive" }),
     },
   });
 
@@ -247,11 +270,8 @@ export default function Watchlist() {
     }
   };
 
-  const filteredEntries = (entries ?? []).filter(
-    e =>
-      e.agency.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      e.competitor.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const pageEntries = entries ?? [];
+  const hasNextPage = pageEntries.length === WATCHLIST_PAGE_SIZE;
 
   const handleCreate = (e: React.FormEvent) => {
     e.preventDefault();
@@ -390,10 +410,10 @@ export default function Watchlist() {
               <tbody className="divide-y divide-border/40">
                 {isLoading ? (
                   <tr><td colSpan={6} className="p-8 text-center text-muted-foreground animate-pulse">Loading entries...</td></tr>
-                ) : filteredEntries.length === 0 ? (
+                ) : pageEntries.length === 0 ? (
                   <tr><td colSpan={6} className="p-8 text-center text-muted-foreground">No watchlist entries found.</td></tr>
                 ) : (
-                  filteredEntries.map((entry) => {
+                  pageEntries.map((entry) => {
                     const status = calculateRebidStatus(entry.rebidWindowStart, entry.rebidWindowEnd);
                     const isHigh = entry.priority === "HIGH";
                     const hasUSA = !!entry.usaSpendingLookedUpAt;
@@ -501,6 +521,26 @@ export default function Watchlist() {
                 )}
               </tbody>
             </table>
+          </div>
+
+          <div className="p-4 border-t border-border/50 flex items-center justify-end gap-3 text-sm text-muted-foreground">
+            <span>Page {page}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage(p => Math.max(1, p - 1))}
+              disabled={page === 1 || isLoading}
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setPage(p => p + 1)}
+              disabled={!hasNextPage || isLoading}
+            >
+              <ChevronRight className="w-4 h-4" />
+            </Button>
           </div>
         </Card>
       </div>
