@@ -28,10 +28,16 @@ import type {
   ErrorResponse,
   FederalExpiryEntry,
   GetAlertsOverTimeParams,
+  GetCompetitorBreakdownParams,
+  GetFederalExpiryParams,
+  GetRebidTimelineParams,
+  GetTcvByPriorityParams,
   GetTopAgenciesParams,
+  GetWinBackReadinessParams,
   HealthStatus,
   ListAlertsParams,
   ListScanLogsParams,
+  ListWatchlistEntriesParams,
   MatchScoreDistributionPoint,
   PipelineKpis,
   RebidTimelineEntry,
@@ -129,43 +135,65 @@ export function useHealthCheck<
 }
 
 /**
- * @summary List all watchlist entries
+ * @summary List one page of watchlist entries
  */
-export const getListWatchlistEntriesUrl = () => {
-  return `/api/watchlist`;
+export const getListWatchlistEntriesUrl = (
+  params?: ListWatchlistEntriesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/watchlist?${stringifiedParams}`
+    : `/api/watchlist`;
 };
 
 export const listWatchlistEntries = async (
+  params?: ListWatchlistEntriesParams,
   options?: RequestInit,
 ): Promise<WatchlistEntry[]> => {
-  return customFetch<WatchlistEntry[]>(getListWatchlistEntriesUrl(), {
+  return customFetch<WatchlistEntry[]>(getListWatchlistEntriesUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getListWatchlistEntriesQueryKey = () => {
-  return [`/api/watchlist`] as const;
+export const getListWatchlistEntriesQueryKey = (
+  params?: ListWatchlistEntriesParams,
+) => {
+  return [`/api/watchlist`, ...(params ? [params] : [])] as const;
 };
 
 export const getListWatchlistEntriesQueryOptions = <
   TData = Awaited<ReturnType<typeof listWatchlistEntries>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listWatchlistEntries>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: ListWatchlistEntriesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listWatchlistEntries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getListWatchlistEntriesQueryKey();
+  const queryKey =
+    queryOptions?.queryKey ?? getListWatchlistEntriesQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof listWatchlistEntries>>
-  > = ({ signal }) => listWatchlistEntries({ signal, ...requestOptions });
+  > = ({ signal }) =>
+    listWatchlistEntries(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof listWatchlistEntries>>,
@@ -180,21 +208,24 @@ export type ListWatchlistEntriesQueryResult = NonNullable<
 export type ListWatchlistEntriesQueryError = ErrorType<unknown>;
 
 /**
- * @summary List all watchlist entries
+ * @summary List one page of watchlist entries
  */
 
 export function useListWatchlistEntries<
   TData = Awaited<ReturnType<typeof listWatchlistEntries>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof listWatchlistEntries>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getListWatchlistEntriesQueryOptions(options);
+>(
+  params?: ListWatchlistEntriesParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof listWatchlistEntries>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListWatchlistEntriesQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -223,7 +254,7 @@ export const createWatchlistEntry = async (
 };
 
 export const getCreateWatchlistEntryMutationOptions = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -265,13 +296,13 @@ export type CreateWatchlistEntryMutationResult = NonNullable<
 >;
 export type CreateWatchlistEntryMutationBody =
   BodyType<CreateWatchlistEntryInput>;
-export type CreateWatchlistEntryMutationError = ErrorType<unknown>;
+export type CreateWatchlistEntryMutationError = ErrorType<ErrorResponse>;
 
 /**
  * @summary Create a new watchlist entry
  */
 export const useCreateWatchlistEntry = <
-  TError = ErrorType<unknown>,
+  TError = ErrorType<ErrorResponse>,
   TContext = unknown,
 >(options?: {
   mutation?: UseMutationOptions<
@@ -1579,41 +1610,63 @@ export function useGetTopAgencies<
 /**
  * @summary Get watchlist rebid window timeline data
  */
-export const getGetRebidTimelineUrl = () => {
-  return `/api/analytics/rebid-timeline`;
+export const getGetRebidTimelineUrl = (params?: GetRebidTimelineParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/analytics/rebid-timeline?${stringifiedParams}`
+    : `/api/analytics/rebid-timeline`;
 };
 
 export const getRebidTimeline = async (
+  params?: GetRebidTimelineParams,
   options?: RequestInit,
 ): Promise<RebidTimelineEntry[]> => {
-  return customFetch<RebidTimelineEntry[]>(getGetRebidTimelineUrl(), {
+  return customFetch<RebidTimelineEntry[]>(getGetRebidTimelineUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetRebidTimelineQueryKey = () => {
-  return [`/api/analytics/rebid-timeline`] as const;
+export const getGetRebidTimelineQueryKey = (
+  params?: GetRebidTimelineParams,
+) => {
+  return [
+    `/api/analytics/rebid-timeline`,
+    ...(params ? [params] : []),
+  ] as const;
 };
 
 export const getGetRebidTimelineQueryOptions = <
   TData = Awaited<ReturnType<typeof getRebidTimeline>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getRebidTimeline>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetRebidTimelineParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRebidTimeline>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetRebidTimelineQueryKey();
+  const queryKey =
+    queryOptions?.queryKey ?? getGetRebidTimelineQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof getRebidTimeline>>
-  > = ({ signal }) => getRebidTimeline({ signal, ...requestOptions });
+  > = ({ signal }) => getRebidTimeline(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getRebidTimeline>>,
@@ -1634,15 +1687,18 @@ export type GetRebidTimelineQueryError = ErrorType<unknown>;
 export function useGetRebidTimeline<
   TData = Awaited<ReturnType<typeof getRebidTimeline>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getRebidTimeline>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetRebidTimelineQueryOptions(options);
+>(
+  params?: GetRebidTimelineParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getRebidTimeline>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetRebidTimelineQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -1729,41 +1785,63 @@ export function useGetPipelineKpis<
 /**
  * @summary Get watchlist TCV broken down by priority
  */
-export const getGetTcvByPriorityUrl = () => {
-  return `/api/analytics/tcv-by-priority`;
+export const getGetTcvByPriorityUrl = (params?: GetTcvByPriorityParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/analytics/tcv-by-priority?${stringifiedParams}`
+    : `/api/analytics/tcv-by-priority`;
 };
 
 export const getTcvByPriority = async (
+  params?: GetTcvByPriorityParams,
   options?: RequestInit,
 ): Promise<TcvByPriorityPoint[]> => {
-  return customFetch<TcvByPriorityPoint[]>(getGetTcvByPriorityUrl(), {
+  return customFetch<TcvByPriorityPoint[]>(getGetTcvByPriorityUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetTcvByPriorityQueryKey = () => {
-  return [`/api/analytics/tcv-by-priority`] as const;
+export const getGetTcvByPriorityQueryKey = (
+  params?: GetTcvByPriorityParams,
+) => {
+  return [
+    `/api/analytics/tcv-by-priority`,
+    ...(params ? [params] : []),
+  ] as const;
 };
 
 export const getGetTcvByPriorityQueryOptions = <
   TData = Awaited<ReturnType<typeof getTcvByPriority>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getTcvByPriority>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetTcvByPriorityParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTcvByPriority>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetTcvByPriorityQueryKey();
+  const queryKey =
+    queryOptions?.queryKey ?? getGetTcvByPriorityQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof getTcvByPriority>>
-  > = ({ signal }) => getTcvByPriority({ signal, ...requestOptions });
+  > = ({ signal }) => getTcvByPriority(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getTcvByPriority>>,
@@ -1784,15 +1862,18 @@ export type GetTcvByPriorityQueryError = ErrorType<unknown>;
 export function useGetTcvByPriority<
   TData = Awaited<ReturnType<typeof getTcvByPriority>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getTcvByPriority>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetTcvByPriorityQueryOptions(options);
+>(
+  params?: GetTcvByPriorityParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getTcvByPriority>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetTcvByPriorityQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -1804,15 +1885,30 @@ export function useGetTcvByPriority<
 /**
  * @summary Get competitor deal count and TCV
  */
-export const getGetCompetitorBreakdownUrl = () => {
-  return `/api/analytics/competitor-breakdown`;
+export const getGetCompetitorBreakdownUrl = (
+  params?: GetCompetitorBreakdownParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/analytics/competitor-breakdown?${stringifiedParams}`
+    : `/api/analytics/competitor-breakdown`;
 };
 
 export const getCompetitorBreakdown = async (
+  params?: GetCompetitorBreakdownParams,
   options?: RequestInit,
 ): Promise<CompetitorBreakdownPoint[]> => {
   return customFetch<CompetitorBreakdownPoint[]>(
-    getGetCompetitorBreakdownUrl(),
+    getGetCompetitorBreakdownUrl(params),
     {
       ...options,
       method: "GET",
@@ -1820,29 +1916,38 @@ export const getCompetitorBreakdown = async (
   );
 };
 
-export const getGetCompetitorBreakdownQueryKey = () => {
-  return [`/api/analytics/competitor-breakdown`] as const;
+export const getGetCompetitorBreakdownQueryKey = (
+  params?: GetCompetitorBreakdownParams,
+) => {
+  return [
+    `/api/analytics/competitor-breakdown`,
+    ...(params ? [params] : []),
+  ] as const;
 };
 
 export const getGetCompetitorBreakdownQueryOptions = <
   TData = Awaited<ReturnType<typeof getCompetitorBreakdown>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getCompetitorBreakdown>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetCompetitorBreakdownParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCompetitorBreakdown>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
   const queryKey =
-    queryOptions?.queryKey ?? getGetCompetitorBreakdownQueryKey();
+    queryOptions?.queryKey ?? getGetCompetitorBreakdownQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof getCompetitorBreakdown>>
-  > = ({ signal }) => getCompetitorBreakdown({ signal, ...requestOptions });
+  > = ({ signal }) =>
+    getCompetitorBreakdown(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getCompetitorBreakdown>>,
@@ -1863,15 +1968,18 @@ export type GetCompetitorBreakdownQueryError = ErrorType<unknown>;
 export function useGetCompetitorBreakdown<
   TData = Awaited<ReturnType<typeof getCompetitorBreakdown>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getCompetitorBreakdown>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetCompetitorBreakdownQueryOptions(options);
+>(
+  params?: GetCompetitorBreakdownParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getCompetitorBreakdown>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetCompetitorBreakdownQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -1962,41 +2070,63 @@ export function useGetMatchScoreDistribution<
 /**
  * @summary Get watchlist entries with USASpending federal contract expiry data
  */
-export const getGetFederalExpiryUrl = () => {
-  return `/api/analytics/federal-expiry`;
+export const getGetFederalExpiryUrl = (params?: GetFederalExpiryParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/analytics/federal-expiry?${stringifiedParams}`
+    : `/api/analytics/federal-expiry`;
 };
 
 export const getFederalExpiry = async (
+  params?: GetFederalExpiryParams,
   options?: RequestInit,
 ): Promise<FederalExpiryEntry[]> => {
-  return customFetch<FederalExpiryEntry[]>(getGetFederalExpiryUrl(), {
+  return customFetch<FederalExpiryEntry[]>(getGetFederalExpiryUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetFederalExpiryQueryKey = () => {
-  return [`/api/analytics/federal-expiry`] as const;
+export const getGetFederalExpiryQueryKey = (
+  params?: GetFederalExpiryParams,
+) => {
+  return [
+    `/api/analytics/federal-expiry`,
+    ...(params ? [params] : []),
+  ] as const;
 };
 
 export const getGetFederalExpiryQueryOptions = <
   TData = Awaited<ReturnType<typeof getFederalExpiry>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getFederalExpiry>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetFederalExpiryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFederalExpiry>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetFederalExpiryQueryKey();
+  const queryKey =
+    queryOptions?.queryKey ?? getGetFederalExpiryQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof getFederalExpiry>>
-  > = ({ signal }) => getFederalExpiry({ signal, ...requestOptions });
+  > = ({ signal }) => getFederalExpiry(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getFederalExpiry>>,
@@ -2017,15 +2147,18 @@ export type GetFederalExpiryQueryError = ErrorType<unknown>;
 export function useGetFederalExpiry<
   TData = Awaited<ReturnType<typeof getFederalExpiry>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getFederalExpiry>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetFederalExpiryQueryOptions(options);
+>(
+  params?: GetFederalExpiryParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getFederalExpiry>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetFederalExpiryQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;
@@ -2035,43 +2168,68 @@ export function useGetFederalExpiry<
 }
 
 /**
- * @summary Get all watchlist accounts ranked by win-back composite score
+ * @summary Get watchlist accounts ranked by win-back composite score
  */
-export const getGetWinBackReadinessUrl = () => {
-  return `/api/analytics/win-back-readiness`;
+export const getGetWinBackReadinessUrl = (
+  params?: GetWinBackReadinessParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : value.toString());
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/analytics/win-back-readiness?${stringifiedParams}`
+    : `/api/analytics/win-back-readiness`;
 };
 
 export const getWinBackReadiness = async (
+  params?: GetWinBackReadinessParams,
   options?: RequestInit,
 ): Promise<WinBackEntry[]> => {
-  return customFetch<WinBackEntry[]>(getGetWinBackReadinessUrl(), {
+  return customFetch<WinBackEntry[]>(getGetWinBackReadinessUrl(params), {
     ...options,
     method: "GET",
   });
 };
 
-export const getGetWinBackReadinessQueryKey = () => {
-  return [`/api/analytics/win-back-readiness`] as const;
+export const getGetWinBackReadinessQueryKey = (
+  params?: GetWinBackReadinessParams,
+) => {
+  return [
+    `/api/analytics/win-back-readiness`,
+    ...(params ? [params] : []),
+  ] as const;
 };
 
 export const getGetWinBackReadinessQueryOptions = <
   TData = Awaited<ReturnType<typeof getWinBackReadiness>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getWinBackReadiness>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}) => {
+>(
+  params?: GetWinBackReadinessParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getWinBackReadiness>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
   const { query: queryOptions, request: requestOptions } = options ?? {};
 
-  const queryKey = queryOptions?.queryKey ?? getGetWinBackReadinessQueryKey();
+  const queryKey =
+    queryOptions?.queryKey ?? getGetWinBackReadinessQueryKey(params);
 
   const queryFn: QueryFunction<
     Awaited<ReturnType<typeof getWinBackReadiness>>
-  > = ({ signal }) => getWinBackReadiness({ signal, ...requestOptions });
+  > = ({ signal }) =>
+    getWinBackReadiness(params, { signal, ...requestOptions });
 
   return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
     Awaited<ReturnType<typeof getWinBackReadiness>>,
@@ -2086,21 +2244,24 @@ export type GetWinBackReadinessQueryResult = NonNullable<
 export type GetWinBackReadinessQueryError = ErrorType<unknown>;
 
 /**
- * @summary Get all watchlist accounts ranked by win-back composite score
+ * @summary Get watchlist accounts ranked by win-back composite score
  */
 
 export function useGetWinBackReadiness<
   TData = Awaited<ReturnType<typeof getWinBackReadiness>>,
   TError = ErrorType<unknown>,
->(options?: {
-  query?: UseQueryOptions<
-    Awaited<ReturnType<typeof getWinBackReadiness>>,
-    TError,
-    TData
-  >;
-  request?: SecondParameter<typeof customFetch>;
-}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-  const queryOptions = getGetWinBackReadinessQueryOptions(options);
+>(
+  params?: GetWinBackReadinessParams,
+  options?: {
+    query?: UseQueryOptions<
+      Awaited<ReturnType<typeof getWinBackReadiness>>,
+      TError,
+      TData
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getGetWinBackReadinessQueryOptions(params, options);
 
   const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
     queryKey: QueryKey;

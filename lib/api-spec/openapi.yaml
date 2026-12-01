@@ -39,7 +39,15 @@ paths:
     get:
       operationId: listWatchlistEntries
       tags: [watchlist]
-      summary: List all watchlist entries
+      summary: List one page of watchlist entries
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
+        - name: search
+          in: query
+          description: Case-insensitive match on agency or competitor
+          schema:
+            type: string
       responses:
         "200":
           description: List of watchlist entries
@@ -66,6 +74,18 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WatchlistEntry"
+        "400":
+          description: A field is too large to store
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: The watchlist is at its maximum number of entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
 
   /watchlist/{id}:
     get:
@@ -398,6 +418,9 @@ paths:
       operationId: getRebidTimeline
       tags: [analytics]
       summary: Get watchlist rebid window timeline data
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
       responses:
         "200":
           description: Rebid timeline data
@@ -426,6 +449,9 @@ paths:
       operationId: getTcvByPriority
       tags: [analytics]
       summary: Get watchlist TCV broken down by priority
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
       responses:
         "200":
           description: TCV by priority
@@ -441,6 +467,9 @@ paths:
       operationId: getCompetitorBreakdown
       tags: [analytics]
       summary: Get competitor deal count and TCV
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
       responses:
         "200":
           description: Competitor breakdown
@@ -471,6 +500,9 @@ paths:
       operationId: getFederalExpiry
       tags: [analytics]
       summary: Get watchlist entries with USASpending federal contract expiry data
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
       responses:
         "200":
           description: Federal contract expiry data
@@ -485,7 +517,10 @@ paths:
     get:
       operationId: getWinBackReadiness
       tags: [analytics]
-      summary: Get all watchlist accounts ranked by win-back composite score
+      summary: Get watchlist accounts ranked by win-back composite score
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/PageSize"
       responses:
         "200":
           description: Win-back readiness ranked list
@@ -497,6 +532,25 @@ paths:
                   $ref: "#/components/schemas/WinBackEntry"
 
 components:
+  parameters:
+    Page:
+      name: page
+      in: query
+      description: 1-based page number
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+    PageSize:
+      name: pageSize
+      in: query
+      description: Records per page. Values above 25 are reduced to 25.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 25
+        default: 25
+
   schemas:
     HealthStatus:
       type: object
