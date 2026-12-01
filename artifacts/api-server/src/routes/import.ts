@@ -1,8 +1,7 @@
 import { Router, Request, Response } from "express";
 import multer from "multer";
 import * as XLSX from "xlsx";
-import { db } from "@workspace/db";
-import { watchlistEntriesTable } from "@workspace/db";
+import { insertWithinCap, oversizedField, WatchlistFullError } from "../lib/watchlistLimits";
 
 const router = Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 10 * 1024 * 1024 } });
@@ -104,13 +103,22 @@ router.post("/watchlist/import", upload.single("file"), async (req: Request, res
       return;
     }
 
-    const inserted = await db
-      .insert(watchlistEntriesTable)
-      .values(validRows)
-      .returning();
+    for (const [index, row] of validRows.entries()) {
+      const tooLarge = oversizedField(row);
+      if (tooLarge) {
+        res.status(400).json({ error: `Entry ${index + 1}: ${tooLarge}` });
+        return;
+      }
+    }
+
+    const inserted = await insertWithinCap(validRows);
 
     res.json({ imported: inserted.length, entries: inserted });
   } catch (err) {
+    if (err instanceof WatchlistFullError) {
+      res.status(409).json({ error: err.message });
+      return;
+    }
     req.log.error({ err }, "Failed to import Excel file");
     res.status(500).json({ error: "Failed to parse or import file" });
   }
